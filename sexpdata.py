@@ -296,6 +296,38 @@ def dumps(obj, **kwds) -> str:
     >>> print(dumps([Symbol('a'), Quoted([Symbol('b')])]))
     (a '(b))
 
+    When ``pretty_print`` breaks too many lines, choose where to break
+    by matching pairs of parent and child symbols. In these KiCad
+    fragments, ``effects`` starts a new line under ``property`` but stays
+    inline under ``name``. Calling ``dumps`` on atoms and inline subtrees
+    handles quoting and escaping without registering global serializers.
+
+    >>> from textwrap import indent
+    >>> from sexpdata import Symbol, dumps, loads
+    >>> breaks = {(Symbol('symbol'), Symbol('property')),
+    ...           (Symbol('property'), Symbol('effects'))}
+    >>> def kicad(form):
+    ...     head, *args = form
+    ...     text = '(' + dumps(head)
+    ...     for arg in args:
+    ...         if isinstance(arg, list) and arg and (head, arg[0]) in breaks:
+    ...             text += '\\n' + indent(kicad(arg), '  ')
+    ...         else:
+    ...             text += ' ' + dumps(arg)
+    ...     return text + ('\\n)' if '\\n' in text else ')')
+    >>> symbol = loads('(symbol "USB C" (property "Reference" "J"'
+    ...                ' (at 0 2.54 0) (effects (font (size 1 1)))))')
+    >>> print(kicad(symbol))
+    (symbol "USB C"
+      (property "Reference" "J" (at 0 2.54 0)
+        (effects (font (size 1 1)))
+      )
+    )
+    >>> loads(kicad(symbol)) == symbol
+    True
+    >>> print(kicad(loads('(name "D+" (effects (font (size 1 1))))')))
+    (name "D+" (effects (font (size 1 1))))
+
     """
     return str(tosexp(obj, **kwds))
 
